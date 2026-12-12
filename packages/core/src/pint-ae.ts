@@ -35,11 +35,19 @@ import { computeTotals, type InvoiceTotals } from "./vat";
  * ---------------------------------------------------------------------------
  */
 
-/** TODO(spec): replace with the published PINT AE customization identifier. */
-export const SPECIFICATION_IDENTIFIER = "urn:peppol:pint:billing-1@ae-1"; // PLACEHOLDER — confirm against the spec
+/**
+ * TODO(spec): replace with the published PINT AE customization identifier.
+ *
+ * PLACEHOLDER. Shaped correctly, NOT confirmed against the specification.
+ */
+export const SPECIFICATION_IDENTIFIER = "urn:peppol:pint:billing-1@ae-1";
 
-/** TODO(spec): replace with the published business process identifier. */
-export const BUSINESS_PROCESS_IDENTIFIER = "urn:peppol:bis:billing"; // PLACEHOLDER — confirm against the spec
+/**
+ * TODO(spec): replace with the published business process identifier.
+ *
+ * PLACEHOLDER. Shaped correctly, NOT confirmed against the specification.
+ */
+export const BUSINESS_PROCESS_IDENTIFIER = "urn:peppol:bis:billing";
 
 const NS = {
   invoice: "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
