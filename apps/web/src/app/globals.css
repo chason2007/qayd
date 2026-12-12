@@ -1,0 +1,83 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink: #15202b;
+  --muted: #5b6b7c;
+  --line: #d8e0e8;
+  --accent: #0a6b5a;
+  --error: #b4252a;
+  --warn: #9a6207;
+}
+
+body {
+  color: var(--ink);
+  background: #f6f8fa;
+}
+
+/* Logical properties throughout, so RTL mirrors without a second stylesheet.
+   This is the whole trick: margin-inline-start, not margin-left. */
+.field-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-block-end: 0.25rem;
+}
+
+.field-input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  padding: 0.5rem 0.625rem;
+  background: #fff;
+  font-size: 0.875rem;
+}
+
+.field-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* Arabic numerals in the invoice preview read better at a slightly larger
+   size; Arabic glyphs sit lower than Latin ones at the same point size. */
+[dir="rtl"] .invoice-sheet {
+  font-size: 1.02em;
+  line-height: 1.75;
+}
+
+/* ---- Print: the PDF path -------------------------------------------------
+   Printing from the browser is how this project renders a PDF, deliberately.
+   JS PDF libraries mostly do not do Arabic shaping or bidi reordering, so an
+   Arabic invoice comes out as disconnected letters in the wrong order. The
+   browser already has a correct text shaper. Use it.
+---------------------------------------------------------------------------- */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .invoice-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  .page-break-avoid {
+    break-inside: avoid;
+  }
+}
