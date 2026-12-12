@@ -7,6 +7,8 @@ import { pinoHttp } from "pino-http";
 import { env } from "./env";
 import { errorHandler, notFoundHandler } from "./errors";
 import { logger } from "./logger";
+import { generalRateLimit } from "./middleware/rate-limit";
+import { authRouter } from "./routes/auth";
 import { healthRouter } from "./routes/health";
 
 /**
@@ -65,6 +67,11 @@ export function createApp(): Express {
   );
 
   app.use("/health", healthRouter);
+
+  // Mounted after /health so an orchestrator's probes are never rate limited.
+  app.use(generalRateLimit);
+
+  app.use("/auth", authRouter);
 
   // Anything unmatched, then the single place errors become responses.
   app.use(notFoundHandler);

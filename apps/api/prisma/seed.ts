@@ -1,4 +1,3 @@
-import { hash } from "@node-rs/argon2";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import {
   computeTotals,
@@ -6,6 +5,10 @@ import {
   type Invoice,
   type ParsedInvoice,
 } from "@qayd/core";
+// The same hashing used by the register endpoint. If the seed hashed
+// differently the demo account would be the one account whose password rules
+// were not the application's.
+import { hashPassword } from "../src/auth/password";
 
 /**
  * Seeds the demo account.
@@ -36,25 +39,6 @@ const DEMO_EMAIL = "demo@qayd.app";
  * by strangers, and there is nothing in it but invented invoices.
  */
 const DEMO_PASSWORD = "qayd-demo-2026";
-
-/* -------------------------------------------------------------------------- */
-/* Argon2id parameters                                                        */
-/* -------------------------------------------------------------------------- */
-
-/**
- * OWASP's current recommendation for argon2id: 19 MiB of memory, 2 passes,
- * 1 degree of parallelism.
- *
- * Memory cost is what makes the hash expensive to attack on a GPU, which is
- * the attack that matters for a stolen password database. These parameters
- * are encoded into each stored hash, so raising them later does not
- * invalidate existing passwords.
- */
-export const ARGON2_OPTIONS = {
-  memoryCost: 19456,
-  timeCost: 2,
-  parallelism: 1,
-} as const;
 
 /* -------------------------------------------------------------------------- */
 /* The organisation and its customers                                         */
@@ -417,7 +401,7 @@ async function main(): Promise<void> {
   // touched.
   await prisma.user.deleteMany({ where: { email: DEMO_EMAIL } });
 
-  const passwordHash = await hash(DEMO_PASSWORD, ARGON2_OPTIONS);
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
 
   const user = await prisma.user.create({
     data: {
