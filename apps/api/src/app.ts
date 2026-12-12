@@ -4,6 +4,8 @@ import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
+import swaggerUi from "swagger-ui-express";
+import { openApiDocument } from "./openapi";
 import { env } from "./env";
 import { errorHandler, notFoundHandler } from "./errors";
 import { logger } from "./logger";
@@ -78,6 +80,40 @@ export function createApp(): Express {
   app.use("/organisations", organisationsRouter);
   app.use("/customers", customersRouter);
   app.use("/invoices", invoicesRouter);
+
+  /**
+   * The API description, and Swagger UI over it.
+   *
+   * Unauthenticated: it documents the shape of the API, not anyone's data,
+   * and a reviewer should be able to read it without an account. The spec is
+   * also served on its own so it can be fed to a client generator.
+   *
+   * Swagger UI ships its own inline styles and scripts, which helmet's
+   * default Content-Security-Policy blocks — hence the relaxed policy scoped
+   * to this path and no further.
+   */
+  app.use(
+    "/docs",
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", "data:"],
+        },
+      },
+    }),
+    swaggerUi.serve,
+    swaggerUi.setup(openApiDocument, {
+      customSiteTitle: "Qayd API",
+      swaggerOptions: { tryItOutEnabled: true },
+    }),
+  );
+
+  app.get("/openapi.json", (_req, res) => {
+    res.json(openApiDocument);
+  });
 
   // Anything unmatched, then the single place errors become responses.
   app.use(notFoundHandler);
