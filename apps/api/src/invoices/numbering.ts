@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { prisma } from "../prisma";
 
 /**
  * Gapless sequential invoice numbering.
@@ -51,6 +52,103 @@ export function sequencePrefixFor(
 ): string {
   const year = issueDate.getUTCFullYear();
   return invoiceTypeCode === "381" ? `CN-${year}-` : `INV-${year}-`;
+}
+
+/**
+ * Creates the sequence row if this series has never been used, OUTSIDE the
+ * caller's transaction.
+ *
+ * This exists because of a deadlock that only appears under concurrency, and
+ * only on the very first issue of a series. When no row exists yet, every
+ * concurrent transaction finds nothing and races to INSERT the same unique
+ * (organisationId, prefix). In InnoDB those inserts take conflicting locks on
+ * the unique index while each transaction is also holding its other locks,
+ * and MySQL resolves it by killing one with a deadlock error — which is not a
+ * duplicate-key error, so catching P2002 does not help.
+ *
+ * Doing it here, in its own autocommit statement, makes the lock window a
+ * single statement long. The loser gets an ordinary duplicate-key error
+ * rather than a deadlock, and swallowing that is correct: somebody else
+ * created the row, which is exactly the outcome wanted.
+ *
+ * By the time the issue transaction opens, the row is guaranteed to exist, so
+ * SELECT ... FOR UPDATE always finds it and the transactions queue cleanly
+ * behind one lock instead of fighting over an insert.
+ */
+export async function ensureSequenceExists(
+  organisationId: string,
+  prefix: string,
+): Promise<void> {
+  const existing = await prisma.numberSequence.findUnique({
+    where: { organisationId_prefix: { organisationId, prefix } },
+    select: { id: true },
+  });
+
+  if (existing) return;
+
+  try {
+    await prisma.numberSequence.create({
+      data: { organisationId, prefix, nextValue: 1n },
+    });
+  } catch (error) {
+    // Someone else created it between the check and the insert. Fine.
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Runs a transaction, retrying if MySQL kills it to break a deadlock.
+ *
+ * A deadlock is not a bug in itself — it is how InnoDB resolves two
+ * transactions wanting the same rows in a different order, and the documented
+ * remedy is to retry the whole transaction. It is safe here precisely because
+ * the issue flow is all-or-nothing: a killed transaction has already been
+ * rolled back, so no number was consumed and nothing was half-written.
+ *
+ * Only deadlocks and lock-wait timeouts are retried. A compliance refusal is
+ * an HttpError and must surface on the first attempt, not be run three more
+ * times.
+ */
+export async function withDeadlockRetry<T>(
+  operation: () => Promise<T>,
+  attempts = 3,
+): Promise<T> {
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (!isRetryableDatabaseError(error) || attempt === attempts) throw error;
+
+      lastError = error;
+      // A short, growing pause. Retrying instantly tends to reproduce the
+      // same collision between the same two transactions.
+      await new Promise((resolve) => setTimeout(resolve, 25 * attempt));
+    }
+  }
+
+  throw lastError;
+}
+
+function isRetryableDatabaseError(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    // P2034: "Transaction failed due to a write conflict or a deadlock."
+    if (error.code === "P2034") return true;
+  }
+
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    message.includes("Deadlock found") ||
+    message.includes("Lock wait timeout exceeded") ||
+    message.includes("try restarting transaction")
+  );
 }
 
 async function lockSequence(

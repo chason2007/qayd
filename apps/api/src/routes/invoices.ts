@@ -25,7 +25,9 @@ import {
 } from "../invoices/mapping";
 import {
   allocateInvoiceNumber,
+  ensureSequenceExists,
   sequencePrefixFor,
+  withDeadlockRetry,
 } from "../invoices/numbering";
 import { presentInvoice } from "../invoices/presenter";
 import { authenticate, requireAuth } from "../middleware/authenticate";
@@ -467,77 +469,99 @@ invoicesRouter.post("/:id/issue", async (req, res) => {
   const { userId } = requireAuth(req);
   const { id } = idParam.parse(req.params);
 
-  const result = await prisma.$transaction(async (tx) => {
-    const invoice = await tx.invoice.findFirst({
-      where: { id, organisation: { userId } },
-      include: invoiceInclude,
-    });
-
-    if (!invoice) throw notFound("Invoice not found.");
-
-    if (invoice.status !== "draft") {
-      throw conflict(
-        invoice.status === "issued"
-          ? `This invoice was already issued as ${invoice.invoiceNumber}.`
-          : "A void invoice cannot be issued.",
-      );
-    }
-
-    const seller = partyFromOrganisation(invoice.organisation);
-    const buyer = invoice.customer
-      ? partyFromCustomer(invoice.customer)
-      : undefined;
-
-    const invoiceNumber = await allocateInvoiceNumber(
-      tx,
-      invoice.organisationId,
-      sequencePrefixFor(invoice.invoiceTypeCode, invoice.issueDate),
-    );
-
-    // Compliance is checked on the invoice as it will be issued, with its
-    // real number — a missing invoice number is itself a finding, so
-    // checking before allocation would report a problem that is about to
-    // stop being one.
-    const parsed = invoiceToCore({ ...invoice, invoiceNumber }, seller, buyer);
-    const findings = checkCompliance(parsed);
-
-    if (!isCompliant(findings)) {
-      // Throwing rolls back the allocation. The findings travel with the
-      // error so the compliance panel can show exactly what to fix.
-      throw unprocessable(
-        "This invoice cannot be issued until the errors below are resolved.",
-        { findings },
-      );
-    }
-
-    const totals = computeTotals(parsed);
-
-    const updated = await tx.invoice.update({
-      where: { id },
-      data: {
-        status: "issued",
-        invoiceNumber,
-        issuedAt: new Date(),
-        // Frozen now. Later edits to the organisation or the customer will
-        // not change this document.
-        issuedSnapshot: snapshotToJson({
-          seller,
-          ...(buyer ? { buyer } : {}),
-        }),
-        taxExclusiveFils: BigInt(totals.taxExclusiveFils),
-        taxTotalFils: BigInt(totals.taxTotalFils),
-        taxInclusiveFils: BigInt(totals.taxInclusiveFils),
-        amountDueFils: BigInt(totals.amountDueFils),
-        aedTaxTotalFils: totals.aed ? BigInt(totals.aed.taxTotalFils) : null,
-        aedTaxInclusiveFils: totals.aed
-          ? BigInt(totals.aed.taxInclusiveFils)
-          : null,
-      },
-      include: { lines: true },
-    });
-
-    return { updated, totals, findings };
+  // Read once outside the transaction purely to learn which series this
+  // invoice belongs to, so the sequence row can be created before any
+  // transaction opens. Ownership is still enforced inside the transaction
+  // below, which is the check that counts.
+  const target = await prisma.invoice.findFirst({
+    where: { id, organisation: { userId } },
+    select: { organisationId: true, invoiceTypeCode: true, issueDate: true },
   });
+
+  if (!target) throw notFound("Invoice not found.");
+
+  await ensureSequenceExists(
+    target.organisationId,
+    sequencePrefixFor(target.invoiceTypeCode, target.issueDate),
+  );
+
+  const result = await withDeadlockRetry(() =>
+    prisma.$transaction(async (tx) => {
+      const invoice = await tx.invoice.findFirst({
+        where: { id, organisation: { userId } },
+        include: invoiceInclude,
+      });
+
+      if (!invoice) throw notFound("Invoice not found.");
+
+      if (invoice.status !== "draft") {
+        throw conflict(
+          invoice.status === "issued"
+            ? `This invoice was already issued as ${invoice.invoiceNumber}.`
+            : "A void invoice cannot be issued.",
+        );
+      }
+
+      const seller = partyFromOrganisation(invoice.organisation);
+      const buyer = invoice.customer
+        ? partyFromCustomer(invoice.customer)
+        : undefined;
+
+      const invoiceNumber = await allocateInvoiceNumber(
+        tx,
+        invoice.organisationId,
+        sequencePrefixFor(invoice.invoiceTypeCode, invoice.issueDate),
+      );
+
+      // Compliance is checked on the invoice as it will be issued, with its
+      // real number — a missing invoice number is itself a finding, so
+      // checking before allocation would report a problem that is about to
+      // stop being one.
+      const parsed = invoiceToCore(
+        { ...invoice, invoiceNumber },
+        seller,
+        buyer,
+      );
+      const findings = checkCompliance(parsed);
+
+      if (!isCompliant(findings)) {
+        // Throwing rolls back the allocation. The findings travel with the
+        // error so the compliance panel can show exactly what to fix.
+        throw unprocessable(
+          "This invoice cannot be issued until the errors below are resolved.",
+          { findings },
+        );
+      }
+
+      const totals = computeTotals(parsed);
+
+      const updated = await tx.invoice.update({
+        where: { id },
+        data: {
+          status: "issued",
+          invoiceNumber,
+          issuedAt: new Date(),
+          // Frozen now. Later edits to the organisation or the customer will
+          // not change this document.
+          issuedSnapshot: snapshotToJson({
+            seller,
+            ...(buyer ? { buyer } : {}),
+          }),
+          taxExclusiveFils: BigInt(totals.taxExclusiveFils),
+          taxTotalFils: BigInt(totals.taxTotalFils),
+          taxInclusiveFils: BigInt(totals.taxInclusiveFils),
+          amountDueFils: BigInt(totals.amountDueFils),
+          aedTaxTotalFils: totals.aed ? BigInt(totals.aed.taxTotalFils) : null,
+          aedTaxInclusiveFils: totals.aed
+            ? BigInt(totals.aed.taxInclusiveFils)
+            : null,
+        },
+        include: { lines: true },
+      });
+
+      return { updated, totals, findings };
+    }),
+  );
 
   res.json({
     invoice: presentInvoice(result.updated, {
