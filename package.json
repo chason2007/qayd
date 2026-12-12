@@ -1,0 +1,23 @@
+{
+  "name": "qayd",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Qayd — UAE tax invoices that reconcile. Article 59 tax invoices and PINT AE (UBL 2.1) e-invoicing XML.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @qayd/web",
+    "build": "npm run build -w @qayd/core && npm run build --workspaces --if-present",
+    "typecheck": "npm run build -w @qayd/core && npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "5.7.3"
+  }
+}

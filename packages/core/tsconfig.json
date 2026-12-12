@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    /**
+     * `lib` is ES2022 only — deliberately no "dom".
+     *
+     * This package must stay publishable on its own and free of any coupling
+     * to a browser or a framework. Leaving the DOM types out means a stray
+     * `document` or `window` is a compile error here rather than a surprise
+     * for whoever installs the package, so the constraint is enforced by the
+     * compiler instead of by good intentions.
+     */
+    "lib": ["ES2022"],
+    "module": "CommonJS",
+    "moduleResolution": "Node10",
+    "outDir": "dist",
+    "rootDir": "src",
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts"]
+}

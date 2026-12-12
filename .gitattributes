@@ -1,0 +1,10 @@
+# Normalise line endings in the repository to LF, whatever the contributor's
+# platform does in their working copy. Without this, a commit from Windows
+# stores CRLF and every subsequent diff from a Unix machine shows the whole
+# file as changed.
+* text=auto eol=lf
+
+# Keep the lockfile out of diffs and merge conflict resolution by hand.
+package-lock.json -diff linguist-generated
+
+*.xml text eol=lf

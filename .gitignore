@@ -1,0 +1,43 @@
+node_modules/
+
+# Build output
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment and secrets — never commit these
+.env
+.env.local
+.env*.local
+*.pem
+
+# Test and tooling output
+coverage/
+.eslintcache
+playwright-report/
+test-results/
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Logs
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Deploy
+.vercel
+
+# Reference material, not part of the project.
+# uae-einvoice/ is the pre-monorepo source this repo was built from; its
+# contents now live in packages/core and apps/web.
+uae-einvoice/
+CLAUDE_CODE_PROMPT.md
+/sample-invoice.xml

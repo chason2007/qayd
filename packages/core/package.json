@@ -1,0 +1,44 @@
+{
+  "name": "@qayd/core",
+  "version": "1.0.0",
+  "description": "UAE tax invoice rules: integer-fils money, VAT totalling, Article 59 compliance checks and PINT AE (UBL 2.1) serialization. Pure TypeScript.",
+  "license": "MIT",
+  "keywords": [
+    "uae",
+    "vat",
+    "tax-invoice",
+    "e-invoicing",
+    "pint-ae",
+    "ubl",
+    "peppol"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "typescript": "5.7.3",
+    "vitest": "2.1.8"
+  },
+  "dependencies": {
+    "zod": "3.24.1"
+  }
+}
