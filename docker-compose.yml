@@ -1,0 +1,53 @@
+# Local development database.
+#
+#   docker compose up -d        start MySQL in the background
+#   docker compose logs -f db   watch it come up
+#   docker compose down         stop it, keeping the data
+#   docker compose down -v      stop it and delete the data
+#
+# This file exists so that a clean machine needs Docker and nothing else to
+# run the project. It is not a deployment artefact: there is no application
+# container here, no secrets management and no production hardening, and the
+# credentials below are deliberately trivial because this database is only
+# ever reachable from the developer's own machine.
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: qayd-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: qayd
+      MYSQL_USER: qayd
+      MYSQL_PASSWORD: qayd
+    ports:
+      # Published on the host so Prisma and the test suite can reach it
+      # without going through a container of their own.
+      - "3306:3306"
+    command:
+      # utf8mb4 everywhere. Arabic party names and item descriptions are
+      # stored in this database, and MySQL's older "utf8" is a three-byte
+      # encoding that silently mangles anything outside the BMP.
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - qayd-mysql-data:/var/lib/mysql
+      # Creates the second database the integration tests use, on first boot
+      # only. Scripts in this directory run once, when the data volume is
+      # empty.
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Prisma will fail with a connection error if it runs before MySQL
+      # finishes its first-boot initialisation, which takes a few seconds.
+      # `depends_on: condition: service_healthy` elsewhere, and CI, both rely
+      # on this reporting honestly.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+volumes:
+  qayd-mysql-data:
+    name: qayd-mysql-data
