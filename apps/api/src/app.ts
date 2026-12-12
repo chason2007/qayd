@@ -1,0 +1,74 @@
+import compression from "compression";
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express, { type Express } from "express";
+import helmet from "helmet";
+import { pinoHttp } from "pino-http";
+import { env } from "./env";
+import { errorHandler, notFoundHandler } from "./errors";
+import { logger } from "./logger";
+import { healthRouter } from "./routes/health";
+
+/**
+ * Builds the Express application.
+ *
+ * A factory rather than a module-level singleton, so the integration tests
+ * can construct an app and drive it with supertest without binding a port or
+ * racing another test file for one.
+ *
+ * Express 5 forwards a rejected promise from a handler to the error
+ * middleware on its own, which is why no route in this codebase wraps its
+ * body in a try/catch just to call next(error).
+ */
+export function createApp(): Express {
+  const app = express();
+
+  // Behind a reverse proxy in production, the client address and protocol
+  // arrive in X-Forwarded-* headers. Trusting exactly one hop is what makes
+  // rate limiting key on the real client rather than on the proxy, which
+  // would otherwise look like one very busy user.
+  app.set("trust proxy", 1);
+
+  // Removes the Express fingerprint. Minor, but there is no reason to
+  // advertise the framework and its version.
+  app.disable("x-powered-by");
+
+  app.use(helmet());
+
+  app.use(
+    cors({
+      // An explicit allowlist from configuration. Reflecting the request's
+      // Origin back, or using a wildcard, would let any site on the internet
+      // make credentialed requests with the user's auth cookie attached.
+      origin: env.CORS_ORIGINS,
+      credentials: true,
+      methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    }),
+  );
+
+  app.use(compression());
+
+  // 1 MB is generous for an invoice and small enough that a malformed or
+  // hostile request cannot buffer the process out of memory.
+  app.use(express.json({ limit: "1mb" }));
+  app.use(cookieParser());
+
+  app.use(
+    pinoHttp({
+      logger,
+      // Health checks are called constantly by orchestrators and would
+      // otherwise be most of the log volume.
+      autoLogging: {
+        ignore: (req) => req.url === "/health",
+      },
+    }),
+  );
+
+  app.use("/health", healthRouter);
+
+  // Anything unmatched, then the single place errors become responses.
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}

@@ -1,0 +1,339 @@
+// Qayd — database schema.
+//
+// ---------------------------------------------------------------------------
+// THE RULE THIS SCHEMA EXISTS TO PROTECT
+//
+// No column that holds money is a floating-point type. Not FLOAT, not DOUBLE,
+// not REAL. Every monetary amount is a BIGINT number of fils (1 AED = 100
+// fils), and unit prices are BIGINT integers in 1/10,000 AED, exactly as
+// @qayd/core represents them in memory.
+//
+// A float column would undo the whole point of the core package. The
+// application could compute 152 fils correctly, write it to a DOUBLE, read it
+// back as 151.99999999999997, and produce a VAT return that does not
+// reconcile — with no error anywhere to tell you it happened.
+//
+// Where a non-integer genuinely is required — an exchange rate, a quantity, a
+// tax rate — the column is DECIMAL with an explicit precision and scale, which
+// is exact. Never a float.
+// ---------------------------------------------------------------------------
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+/// A person with a login. Owns one or more organisations.
+model User {
+  id String @id @default(uuid())
+
+  email String @unique @db.VarChar(255)
+
+  /// Argon2id PHC string: algorithm, parameters and salt are encoded in the
+  /// value itself, so changing the cost parameters later does not invalidate
+  /// existing hashes.
+  passwordHash String @db.VarChar(255)
+
+  name String @db.VarChar(255)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions      Session[]
+  organisations Organisation[]
+
+  @@map("users")
+}
+
+/// An issued access token, so that a token can be revoked before it expires.
+///
+/// The JWT carries this row's id as its `sid` claim. Verifying a token means
+/// checking the signature *and* that the session row is still live, which is
+/// what makes logout actually log someone out. There is deliberately no
+/// refresh-token rotation in this project — see the README.
+model Session {
+  id String @id @default(uuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  /// Recorded so a user could be shown where their sessions are from. Not
+  /// used for authorisation: both are trivially spoofed by a client.
+  userAgent String? @db.VarChar(512)
+  ipAddress String? @db.VarChar(64)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// The user's own business — the seller on every invoice they issue.
+///
+/// Stored once so it is not retyped per invoice, and so a typo in a TRN is
+/// fixed in one place rather than on fifty documents.
+model Organisation {
+  id String @id @default(uuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name   String  @db.VarChar(255)
+  nameAr String? @db.VarChar(255)
+
+  /// 15-digit FTA Tax Registration Number. Nullable because e-invoicing
+  /// applies to businesses that are not registered for VAT as well.
+  ///
+  /// Stored as text, not a number: it is an identifier, it can carry leading
+  /// zeros, and no arithmetic is ever performed on it.
+  trn String? @db.VarChar(15)
+
+  /// Trade licence number, Emirates ID, passport, commercial document.
+  legalId     String? @db.VarChar(64)
+  legalIdType String? @db.VarChar(8)
+
+  addressLine1       String  @db.VarChar(255)
+  addressLine2       String? @db.VarChar(255)
+  city               String  @db.VarChar(128)
+  countrySubdivision String  @db.VarChar(128)
+  countryCode        String  @db.Char(2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  customers Customer[]
+  invoices  Invoice[]
+  sequences NumberSequence[]
+
+  @@index([userId])
+  @@map("organisations")
+}
+
+/// The customer book: a recipient the organisation invoices.
+model Customer {
+  id String @id @default(uuid())
+
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  name   String  @db.VarChar(255)
+  nameAr String? @db.VarChar(255)
+  trn    String? @db.VarChar(15)
+
+  addressLine1       String  @db.VarChar(255)
+  addressLine2       String? @db.VarChar(255)
+  city               String  @db.VarChar(128)
+  countrySubdivision String  @db.VarChar(128)
+  countryCode        String  @db.Char(2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  invoices Invoice[]
+
+  @@index([organisationId])
+  @@map("customers")
+}
+
+enum InvoiceStatus {
+  draft
+  issued
+  void
+}
+
+/// An invoice, in one of three states.
+///
+/// draft   editable, has no invoice number yet
+/// issued  numbered, compliance-checked, and from then on immutable
+/// void    cancelled; the number is spent and is never reused
+model Invoice {
+  id String @id @default(uuid())
+
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  /// Deleting a customer must not delete the invoices issued to them: a tax
+  /// record has to survive the tidying up of a contact list. The reference is
+  /// nulled and the issued snapshot below keeps the recipient's details.
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  status InvoiceStatus @default(draft)
+
+  /// Article 59(1)(d). Null while the invoice is a draft: a number is
+  /// allocated from NumberSequence at the moment of issue, inside a
+  /// transaction, so that drafts cannot consume numbers and leave gaps.
+  ///
+  /// MySQL permits multiple NULLs in a unique index, which is exactly the
+  /// behaviour wanted here: many unnumbered drafts, but no two issued
+  /// invoices sharing a number within an organisation.
+  invoiceNumber String? @db.VarChar(64)
+
+  invoiceTypeCode String @default("380") @db.VarChar(3)
+
+  /// Dates, not timestamps. A tax point is a calendar date in the UAE, and
+  /// storing it as a DATETIME invites a timezone to shift it across midnight
+  /// and change which tax period it falls in.
+  issueDate      DateTime  @db.Date
+  supplyDate     DateTime  @db.Date
+  paymentDueDate DateTime? @db.Date
+
+  simplified Boolean @default(false)
+
+  currencyCode String @default("AED") @db.Char(3)
+
+  /// Article 69: the Central Bank rate at the DATE OF SUPPLY.
+  /// DECIMAL, not DOUBLE — this multiplies monetary amounts, so an inexact
+  /// rate would spread error across every converted figure on the document.
+  exchangeRateToAed Decimal? @db.Decimal(18, 6)
+
+  reverseCharge     Boolean @default(false)
+  reverseChargeNote String? @db.Text
+
+  paymentMeansCode String  @default("30") @db.VarChar(4)
+  paymentTerms     String? @db.Text
+  notes            String? @db.Text
+
+  /// The invoice transaction type code, stored as the eight named conditions
+  /// rather than as a pre-rendered flag string.
+  ///
+  /// TODO(spec): the MoF field list names these eight while describing the
+  /// field as seven 1/0 flags. Storing them individually means that when the
+  /// specification is confirmed, only the serializer changes — the data does
+  /// not have to be migrated or re-derived.
+  flagFreeTradeZone        Boolean @default(false)
+  flagDeemedSupply         Boolean @default(false)
+  flagMarginScheme         Boolean @default(false)
+  flagSummaryInvoice       Boolean @default(false)
+  flagContinuousSupply     Boolean @default(false)
+  flagDisclosedAgentBilling Boolean @default(false)
+  flagECommerce             Boolean @default(false)
+  flagExports               Boolean @default(false)
+
+  /// Totals, denormalised so a list of invoices does not have to re-total
+  /// every one of them to show a column of amounts.
+  ///
+  /// These are a cache, never an input. They are recomputed server-side with
+  /// computeTotals() from @qayd/core on every write, and a total supplied by
+  /// a client is rejected rather than trusted.
+  ///
+  /// BIGINT fils. See the note at the top of this file.
+  taxExclusiveFils BigInt @default(0)
+  taxTotalFils     BigInt @default(0)
+  taxInclusiveFils BigInt @default(0)
+  amountDueFils    BigInt @default(0)
+
+  /// Article 59(1)(k): tax and gross restated in AED when the invoice is in
+  /// another currency. Null for an AED invoice.
+  aedTaxTotalFils     BigInt?
+  aedTaxInclusiveFils BigInt?
+
+  issuedAt DateTime?
+
+  /// The seller and recipient exactly as they were when the invoice was
+  /// issued, frozen at that moment.
+  ///
+  /// An issued tax invoice is a record of what was sent, and it must not
+  /// change afterwards. Without this, correcting a typo in the organisation's
+  /// address would silently rewrite the address on every invoice ever issued,
+  /// including ones already filed. Drafts render live from the organisation
+  /// and customer rows; everything issued renders from this.
+  issuedSnapshot Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lines InvoiceLine[]
+
+  @@unique([organisationId, invoiceNumber])
+  @@index([organisationId, status])
+  @@index([organisationId, issueDate])
+  @@index([customerId])
+  @@map("invoices")
+}
+
+/// A line on an invoice.
+model InvoiceLine {
+  id String @id @default(uuid())
+
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  /// Display order. Explicit, because a tax document's lines are ordered and
+  /// a database returns rows in whatever order it likes.
+  position Int
+
+  /// The identifier used on the document and in the XML — "1", "2", "3".
+  /// Distinct from the row's primary key, which never appears on an invoice.
+  lineId String @db.VarChar(32)
+
+  name          String  @db.VarChar(255)
+  nameAr        String? @db.VarChar(255)
+  description   String? @db.Text
+  descriptionAr String? @db.Text
+
+  /// DECIMAL, not DOUBLE: quantities can be fractional (3.5 hours, 1.25 kg)
+  /// and this value multiplies a price.
+  quantity Decimal @db.Decimal(18, 4)
+
+  unitCode String @default("C62") @db.VarChar(8)
+
+  /// Integer in 1/10,000 AED, giving four decimal places for prices like
+  /// AED 0.0375 per unit. Collapses to whole fils only once multiplied by
+  /// quantity. BIGINT, never a float.
+  unitPriceScaled BigInt
+
+  /// Article 59(1)(i), in integer fils.
+  discountFils BigInt @default(0)
+
+  taxCategoryCode String  @default("S") @db.VarChar(1)
+  taxRatePercent  Decimal @default(5) @db.Decimal(5, 2)
+
+  /// Line net amount in fils, after discount. Denormalised like the invoice
+  /// totals, and recomputed server-side on every write for the same reason.
+  netFils BigInt @default(0)
+
+  @@unique([invoiceId, position])
+  @@index([invoiceId])
+  @@map("invoice_lines")
+}
+
+/// Gapless sequential invoice numbering, per organisation.
+///
+/// Article 59(1)(d) requires a sequential number, or a unique number that
+/// establishes the invoice's place in a sequence. An auto-increment primary
+/// key will not do: it is shared across organisations, and it leaks how many
+/// invoices every other user of the system has created.
+///
+/// The counter is read and incremented inside the same transaction that marks
+/// the invoice issued, with the row locked, so two concurrent issue requests
+/// cannot be handed the same number or skip one between them.
+model NumberSequence {
+  id String @id @default(uuid())
+
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  /// Lets an organisation run separate series, e.g. "INV-2026-" and
+  /// "CN-2026-" for credit notes.
+  prefix String @db.VarChar(32)
+
+  /// The next number to hand out. BIGINT so it cannot realistically overflow.
+  nextValue BigInt @default(1)
+
+  /// Zero-padding width for the numeric part: 4 renders 7 as "0007".
+  padding Int @default(4)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organisationId, prefix])
+  @@map("number_sequences")
+}
