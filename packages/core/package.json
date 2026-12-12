@@ -12,6 +12,15 @@
     "ubl",
     "peppol"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chason2007/qayd.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/chason2007/qayd#readme",
+  "bugs": {
+    "url": "https://github.com/chason2007/qayd/issues"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

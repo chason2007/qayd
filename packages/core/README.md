@@ -4,7 +4,7 @@ UAE tax invoice rules: integer-fils money arithmetic, VAT totalling, Article 59 
 
 Pure TypeScript with **zero runtime dependencies**. No React, no DOM, no server framework — the package is compiled with `"lib": ["ES2022"]` and no `dom`, so a browser global is a build error rather than a hidden coupling.
 
-Part of [Qayd](https://github.com/Chason2007/qayd). MIT licensed.
+Part of [Qayd](https://github.com/chason2007/qayd). MIT licensed.
 
 ```bash
 npm install @qayd/core
@@ -68,7 +68,7 @@ if (isCompliant(findings)) {
 
 Three values in `pint-ae.ts` are marked `TODO(spec)` and carry placeholders that are shaped correctly but unconfirmed: the specification identifier, the business process identifier, and the placement of the invoice transaction type code. There is also deliberately no TRN check-digit algorithm, because the FTA publishes none and an invented checksum would reject valid TRNs.
 
-This package generates structurally correct UBL. It is **not** certified against the official UAE profile, and it is not tax advice. See the [main README](https://github.com/Chason2007/qayd#before-you-call-this-compliant--read-this) for the full disclosure.
+This package generates structurally correct UBL. It is **not** certified against the official UAE profile, and it is not tax advice. See the [main README](https://github.com/chason2007/qayd#before-you-call-this-compliant--read-this) for the full disclosure.
 
 ## API
 
