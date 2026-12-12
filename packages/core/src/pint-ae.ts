@@ -36,12 +36,10 @@ import { computeTotals, type InvoiceTotals } from "./vat";
  */
 
 /** TODO(spec): replace with the published PINT AE customization identifier. */
-export const SPECIFICATION_IDENTIFIER =
-  "urn:peppol:pint:billing-1@ae-1"; // PLACEHOLDER — confirm against the spec
+export const SPECIFICATION_IDENTIFIER = "urn:peppol:pint:billing-1@ae-1"; // PLACEHOLDER — confirm against the spec
 
 /** TODO(spec): replace with the published business process identifier. */
-export const BUSINESS_PROCESS_IDENTIFIER =
-  "urn:peppol:bis:billing"; // PLACEHOLDER — confirm against the spec
+export const BUSINESS_PROCESS_IDENTIFIER = "urn:peppol:bis:billing"; // PLACEHOLDER — confirm against the spec
 
 const NS = {
   invoice: "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
@@ -324,15 +322,27 @@ export function toPintAeXml(
   // --- Document totals -----------------------------------------------------
   xml
     .open("cac:LegalMonetaryTotal")
-    .leaf("cbc:LineExtensionAmount", filsToDecimalString(totals.sumLineNetFils), {
-      currencyID: currency,
-    })
-    .leaf("cbc:TaxExclusiveAmount", filsToDecimalString(totals.taxExclusiveFils), {
-      currencyID: currency,
-    })
-    .leaf("cbc:TaxInclusiveAmount", filsToDecimalString(totals.taxInclusiveFils), {
-      currencyID: currency,
-    })
+    .leaf(
+      "cbc:LineExtensionAmount",
+      filsToDecimalString(totals.sumLineNetFils),
+      {
+        currencyID: currency,
+      },
+    )
+    .leaf(
+      "cbc:TaxExclusiveAmount",
+      filsToDecimalString(totals.taxExclusiveFils),
+      {
+        currencyID: currency,
+      },
+    )
+    .leaf(
+      "cbc:TaxInclusiveAmount",
+      filsToDecimalString(totals.taxInclusiveFils),
+      {
+        currencyID: currency,
+      },
+    )
     .leaf("cbc:PayableAmount", filsToDecimalString(totals.amountDueFils), {
       currencyID: currency,
     })
@@ -340,7 +350,9 @@ export function toPintAeXml(
 
   // --- Lines ---------------------------------------------------------------
   const lineTag = isCreditNote ? "cac:CreditNoteLine" : "cac:InvoiceLine";
-  const quantityTag = isCreditNote ? "cbc:CreditedQuantity" : "cbc:InvoicedQuantity";
+  const quantityTag = isCreditNote
+    ? "cbc:CreditedQuantity"
+    : "cbc:InvoicedQuantity";
 
   invoice.lines.forEach((line, index) => {
     const lineTotal = totals.lines[index];
@@ -349,9 +361,13 @@ export function toPintAeXml(
     xml.open(lineTag);
     xml.leaf("cbc:ID", line.id);
     xml.leaf(quantityTag, String(line.quantity), { unitCode: line.unitCode });
-    xml.leaf("cbc:LineExtensionAmount", filsToDecimalString(lineTotal.netFils), {
-      currencyID: currency,
-    });
+    xml.leaf(
+      "cbc:LineExtensionAmount",
+      filsToDecimalString(lineTotal.netFils),
+      {
+        currencyID: currency,
+      },
+    );
 
     if (line.discountFils !== 0) {
       xml

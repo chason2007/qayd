@@ -1,8 +1,4 @@
-import {
-  applyRateFils,
-  lineAmountFils,
-  roundHalfAwayFromZero,
-} from "./money";
+import { applyRateFils, lineAmountFils, roundHalfAwayFromZero } from "./money";
 import type { ParsedInvoice, TaxCategoryCode } from "./types";
 
 /**

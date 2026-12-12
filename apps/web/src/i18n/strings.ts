@@ -72,7 +72,8 @@ export const strings = {
     reverseChargeStatement: "Reverse charge",
 
     // Notes
-    trnFormatNote: "15 digits. Format is checked; the FTA publishes no checksum.",
+    trnFormatNote:
+      "15 digits. Format is checked; the FTA publishes no checksum.",
     notAdvice: "This tool checks formatting, not your tax position.",
   },
   ar: {

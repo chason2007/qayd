@@ -132,11 +132,15 @@ export function InvoicePreview({
             <th className="field-label py-2 text-start">
               {t(locale, "description")}
             </th>
-            <th className="field-label py-2 text-end">{t(locale, "quantity")}</th>
+            <th className="field-label py-2 text-end">
+              {t(locale, "quantity")}
+            </th>
             <th className="field-label py-2 text-end">
               {t(locale, "unitPrice")}
             </th>
-            <th className="field-label py-2 text-end">{t(locale, "taxRate")}</th>
+            <th className="field-label py-2 text-end">
+              {t(locale, "taxRate")}
+            </th>
             <th className="field-label py-2 text-end">{t(locale, "amount")}</th>
           </tr>
         </thead>

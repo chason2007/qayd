@@ -317,7 +317,12 @@ describe("computeTotals", () => {
       baseInvoice({
         invoiceTypeCode: "381",
         lines: [
-          { id: "1", name: "Returned goods", quantity: -1, unitPrice: 1_000 * 10_000 },
+          {
+            id: "1",
+            name: "Returned goods",
+            quantity: -1,
+            unitPrice: 1_000 * 10_000,
+          },
         ],
       }),
     );
@@ -402,7 +407,12 @@ describe("checkCompliance", () => {
         issueDate: "2026-12-10",
         supplyDate: "2026-12-10",
         lines: [
-          { id: "1", name: "Small job", quantity: 1, unitPrice: 1_000 * 10_000 },
+          {
+            id: "1",
+            name: "Small job",
+            quantity: 1,
+            unitPrice: 1_000 * 10_000,
+          },
         ],
       }),
     );
@@ -411,7 +421,11 @@ describe("checkCompliance", () => {
 
   it("requires a simplified invoice to be issued on the supply date", () => {
     const invoice = parseInvoice(
-      baseInvoice({ simplified: true, supplyDate: "2026-12-01", issueDate: "2026-12-10" }),
+      baseInvoice({
+        simplified: true,
+        supplyDate: "2026-12-01",
+        issueDate: "2026-12-10",
+      }),
     );
     const codes = checkCompliance(invoice).map((f) => f.code);
     expect(codes).toContain("SIMPLIFIED_DATE_MISMATCH");
@@ -601,7 +615,9 @@ describe("toPintAeXml", () => {
       parseInvoice(baseInvoice({ invoiceTypeCode: "381" })),
     );
     expect(xml).toContain("<CreditNote ");
-    expect(xml).toContain("<cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>");
+    expect(xml).toContain(
+      "<cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>",
+    );
     expect(xml).toContain("<cac:CreditNoteLine>");
     expect(xml).toContain("<cbc:CreditedQuantity");
   });
@@ -612,8 +628,12 @@ describe("toPintAeXml", () => {
         baseInvoice({ currencyCode: "USD", exchangeRateToAed: 3.6725 }),
       ),
     );
-    expect(xml).toContain("<cbc:SourceCurrencyCode>USD</cbc:SourceCurrencyCode>");
-    expect(xml).toContain("<cbc:TargetCurrencyCode>AED</cbc:TargetCurrencyCode>");
+    expect(xml).toContain(
+      "<cbc:SourceCurrencyCode>USD</cbc:SourceCurrencyCode>",
+    );
+    expect(xml).toContain(
+      "<cbc:TargetCurrencyCode>AED</cbc:TargetCurrencyCode>",
+    );
     expect(xml).toContain("<cbc:CalculationRate>3.6725</cbc:CalculationRate>");
     // Article 69: the rate is the one for the date of supply.
     expect(xml).toContain("<cbc:Date>2026-12-10</cbc:Date>");

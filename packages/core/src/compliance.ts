@@ -66,8 +66,7 @@ export function checkCompliance(invoice: ParsedInvoice): Finding[] {
       severity: "error",
       code: "SELLER_TRN_INVALID",
       rule: "MoF mandatory fields, field 15",
-      message:
-        "The seller TRN is not well formed. An FTA TRN is 15 digits.",
+      message: "The seller TRN is not well formed. An FTA TRN is 15 digits.",
       field: "seller.trn",
     });
   }
