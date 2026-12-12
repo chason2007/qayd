@@ -23,9 +23,9 @@ const arabic = Noto_Sans_Arabic({
 });
 
 export const metadata: Metadata = {
-  title: "UAE Tax Invoice Generator",
+  title: "Qayd — UAE tax invoices that reconcile",
   description:
-    "Generate Article 59 compliant UAE tax invoices and PINT AE e-invoice XML.",
+    "Qayd — UAE tax invoices that reconcile. Generates Article 59 compliant UAE tax invoices and PINT AE (UBL 2.1) e-invoicing XML.",
 };
 
 export default function RootLayout({

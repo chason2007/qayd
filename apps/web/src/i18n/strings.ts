@@ -16,8 +16,8 @@ export function dir(locale: Locale): "ltr" | "rtl" {
 
 export const strings = {
   en: {
-    appTitle: "UAE Tax Invoice Generator",
-    appSubtitle: "Article 59 compliant invoices and PINT AE e-invoice XML",
+    appTitle: "Qayd",
+    appSubtitle: "UAE tax invoices that reconcile",
     taxInvoice: "Tax Invoice",
     simplifiedTaxInvoice: "Simplified Tax Invoice",
     creditNote: "Tax Credit Note",
@@ -77,8 +77,10 @@ export const strings = {
     notAdvice: "This tool checks formatting, not your tax position.",
   },
   ar: {
-    appTitle: "مُصدر الفواتير الضريبية الإماراتية",
-    appSubtitle: "فواتير مطابقة للمادة 59 وملفات PINT AE",
+    // The product name stays in Latin script in both locales: an Arabic-script
+    // wordmark is a branding decision, not a translation one.
+    appTitle: "Qayd",
+    appSubtitle: "فواتير ضريبية إماراتية مطابقة ومتوازنة",
     taxInvoice: "فاتورة ضريبية",
     simplifiedTaxInvoice: "فاتورة ضريبية مبسطة",
     creditNote: "إشعار دائن ضريبي",
