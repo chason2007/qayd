@@ -9,7 +9,10 @@ import { errorHandler, notFoundHandler } from "./errors";
 import { logger } from "./logger";
 import { generalRateLimit } from "./middleware/rate-limit";
 import { authRouter } from "./routes/auth";
+import { customersRouter } from "./routes/customers";
 import { healthRouter } from "./routes/health";
+import { invoicesRouter } from "./routes/invoices";
+import { organisationsRouter } from "./routes/organisations";
 
 /**
  * Builds the Express application.
@@ -72,6 +75,9 @@ export function createApp(): Express {
   app.use(generalRateLimit);
 
   app.use("/auth", authRouter);
+  app.use("/organisations", organisationsRouter);
+  app.use("/customers", customersRouter);
+  app.use("/invoices", invoicesRouter);
 
   // Anything unmatched, then the single place errors become responses.
   app.use(notFoundHandler);
