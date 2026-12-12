@@ -6,6 +6,7 @@
  * deliberate: the rules are the valuable part, the UI is a shell around them.
  */
 
+export * from "./validate";
 export * from "./money";
 export * from "./trn";
 export * from "./types";

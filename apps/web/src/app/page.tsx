@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import {
   checkCompliance,
   computeTotals,
-  invoiceSchema,
+  safeParseInvoice,
   toPintAeXml,
   type Finding,
   type Invoice,
@@ -29,7 +29,7 @@ export default function Page() {
     parsed: ParsedInvoice | null;
     schemaFindings: Finding[];
   } => {
-    const result = invoiceSchema.safeParse(invoice);
+    const result = safeParseInvoice(invoice);
     if (result.success) {
       return { parsed: result.data, schemaFindings: [] };
     }
@@ -141,11 +141,7 @@ export default function Page() {
 
         <div>
           {parsed && totals ? (
-            <InvoicePreview
-              invoice={parsed}
-              totals={totals}
-              locale={locale}
-            />
+            <InvoicePreview invoice={parsed} totals={totals} locale={locale} />
           ) : (
             <div className="rounded-lg border border-dashed border-[var(--line)] bg-white p-10 text-center text-sm text-[var(--muted)]">
               Fill in the required fields to see the invoice.
