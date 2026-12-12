@@ -3,11 +3,11 @@
 import {
   parseAedToFils,
   parseAedToUnitPrice,
-  TAX_CATEGORY_CODES,
   unitPriceToDecimalString,
   filsToDecimalString,
   type Invoice,
   type InvoiceLine,
+  type TaxCategoryCode,
 } from "@qayd/core";
 import { t, type Locale } from "@/i18n/strings";
 
@@ -376,8 +376,7 @@ export function InvoiceForm({ invoice, onChange, locale }: Props) {
                     className="field-input"
                     value={line.taxCategoryCode ?? "S"}
                     onChange={(e) => {
-                      const code = e.target
-                        .value as (typeof TAX_CATEGORY_CODES)[number];
+                      const code = e.target.value as TaxCategoryCode;
                       // Keep the rate consistent with the category, so the
                       // compliance checker does not have to complain.
                       setLine(index, {
